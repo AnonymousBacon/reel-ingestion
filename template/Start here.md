@@ -14,6 +14,7 @@ The graph hides the collection hubs, this note, and reels rated 1/3. Click any n
 - **Topics/**: a fixed topic list (from `config.yaml`). A new topic gets added only when 3+ reels need it.
 - **Tools/**: one note per tool that shows up in 2+ reels, with its real install command and an honest read on the hype.
 - **Collections/**: one note per Instagram collection (hidden from the graph).
+- **Threads/**: 2-6 reels that combine into one thing to do, with steps and a finish line. Set `status: done` when you finish one. **Start here when you want something to do.**
 - **Paths/**: playbooks (one goal, every reel merged into one checklist) and longer dated plans. New reels are filed into a playbook automatically.
 
 ## Fields you edit

@@ -1,10 +1,8 @@
-"""Helpers shared by ig.py and process.py: picking streams out of an Instagram media item."""
+"""Picking streams out of an Instagram media item."""
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 
 CDN_HOSTS = (".cdninstagram.com", ".fbcdn.net")
-# ffmpeg protocols allowed when reading a URL: no file:, concat:, pipe: or other local readers.
-FFMPEG_PROTOCOLS = "https,tls,tcp"
 
 
 def safe_cdn(url):

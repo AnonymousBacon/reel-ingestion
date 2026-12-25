@@ -2,50 +2,60 @@
 
 Turn the Instagram reels you've saved into an Obsidian vault you'll actually use.
 
-For each reel in the collections you choose, the pipeline:
-- transcribes the audio and reads the on-screen text
-- finds the real GitHub repo, docs or course page behind each tool it mentions, with real star counts
-- writes one plain-language note: what it is, how it applies to *you*, setup steps and what to watch out for
+Save a reel, run one command, and get back things to do instead of a pile of links:
 
-It then files every note under topic, tool and collection hubs, and fills an Obsidian
-Bases dashboard with *Quick wins* and *Worth trying* views.
+```
+$ python reels.py next
+1. Run a one-week sleep anchor  (35 min, Health & Fitness)
+   why: one reel gives the wake-time rule, one the light timing, one the wind-down
+   start: Set tomorrow's alarm now.
+   ...
+   from [Reel A](https://www.instagram.com/reel/...): fixed wake time
+   from [Reel B](https://www.instagram.com/reel/...): morning light
+```
 
-You run it from [Claude Code](https://claude.com/claude-code). Python scripts do the mechanical
-work for free. Three small Sonnet subagents do the parts that need judgment.
+- **Notes:** one per reel. What it is, 0-3 concrete actions with a time and a finish line, real links, what to watch out for.
+- **Threads:** groups of 2-6 reels, often from different subjects, that combine into one thing to do.
+- **Hubs:** every note is filed by topic, tool, collection and playbook, with an Obsidian Bases dashboard.
+
+You run it from [Claude Code](https://claude.com/claude-code).
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    A["ig.py sync<br/>collection feed, ~20 reels/request"] --> B["process.py<br/>Whisper · frames · OCR · gh api"]
-    B -->|brief.json| C["transcript-verifier<br/>fixes misheard names"]
-    B -->|brief.json| D["repo-finder<br/>official links, real stars"]
-    C --> E["reel-categorizer<br/>topics, relevance, note.json"]
-    D --> E
-    E --> F["vault.py render + verify<br/>notes, hubs, sync log"]
-    classDef script fill:#f1efe8,stroke:#5f5e5a,color:#2c2c2a
-    classDef agent fill:#eeedfe,stroke:#534ab7,color:#26215c
-    classDef vault fill:#e1f5ee,stroke:#0f6e56,color:#04342c
-    class A,B script
-    class C,D,E agent
-    class F vault
+    A["ig.py sync<br/>all collections, one browser session"] --> B["process.py<br/>Apple speech + Vision OCR · GitHub GraphQL"]
+    B -->|brief.json, as each group finishes| C["notes.py write<br/>parallel Claude calls, no tools"]
+    C --> D["notes.py links<br/>search, then every URL is opened"]
+    D --> E["vault.py render<br/>notes and hubs"]
+    E --> F["notes.py weave<br/>one call that sees every reel"]
+    F --> G["Threads/"]
+    G --> H["reels.py next / ask<br/>what agents read"]
 ```
 
-| Step | Who | Tokens |
-|---|---|---|
-| Page through the collection feed: metadata + audio, ~20 reels per request (Playwright, your own login) | `pipeline/ig.py` | none |
-| Transcribe, grab frames straight from the video URL (no video download), OCR, check GitHub repos | `pipeline/process.py` | none |
-| Fix misheard names using subtitles and frames | `transcript-verifier` agent | small |
-| Find official links, check hype, note risks | `repo-finder` agent | small–medium |
-| Pick topics and relevance, draft the note | `reel-categorizer` agent | small |
-| Render notes, update hubs, check every link | `pipeline/vault.py` | none |
+## Speed
+Measured on an M5 Pro, on real saved reels:
+
+| Stage | Before | Now | What changed |
+|---|---|---|---|
+| Speech to text | 21x real time (Whisper large-v3-turbo) | 129x | Apple SpeechAnalyzer (macOS 26), 6 reels at once |
+| On-screen text, 144 frames | 27.6 s (RapidOCR) | 4.8 s | Apple Vision, 8 reels at once |
+| Frames, per reel | 3.1 s (one remote seek per frame) | 0.65 s | download the small stream once, seek locally |
+| Speech + OCR + GitHub lookups, per reel | 9.4 s | 0.7 s | the above, overlapped; GitHub in one GraphQL query |
+| Notes, 74 reels | three chained agents per batch | 104 s at 8 parallel calls | one call per 4 reels does verifying, sorting and drafting |
+| A question to the vault, 295 reels | read the notes | 0.1 s | `reels.py`, SQLite full-text search in memory |
+
+Accuracy: Apple's engine got 42 of 154 names that Whisper had misheard on these reels; Whisper got 36. That set was picked
+from Whisper's own mistakes, so read it as "no worse", not "better". The note call fixes names using the caption and on-screen text.
+
+What stays slow on purpose: Instagram listing, at one request a second.
 
 ## Requirements
-- **macOS on Apple Silicon** (for [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper)).
-  On other systems, swap `transcribe()` in `process.py` for faster-whisper.
+- **macOS 26+ on Apple silicon** with the Xcode command line tools (`xcode-select --install`). The Swift helper compiles itself on first use.
+  Older macOS on Apple silicon: also install `pipeline/requirements-fallback.txt` (Whisper + RapidOCR, slower).
 - Python 3.10+, [ffmpeg](https://ffmpeg.org/) (`brew install ffmpeg`)
 - [GitHub CLI](https://cli.github.com/), logged in (`gh auth login`). It's used to check repos and star counts.
-- [Claude Code](https://claude.com/claude-code) to run the agents
+- [Claude Code](https://claude.com/claude-code) to write the notes
 - [Obsidian](https://obsidian.md/) 1.9+ (for Bases)
 
 ## Setup
@@ -71,35 +81,30 @@ cd pipeline
 ```
 Paste the collections you want into `collections:` in `config.yaml`. Anything not listed is never touched.
 
-**No collections?** Set `ingest_all_saved: true` and run `ig.py sync "all saved"`. It pages through
-everything you've saved, and the categorizer sorts each reel into topics and playbooks, so you don't
+**No collections?** Set `ingest_all_saved: true` and run `refresh.py`. It pages through
+everything you've saved, and the note writer sorts each reel into topics and playbooks, so you don't
 need to organize anything on Instagram.
 
 ## Run it
-Open Claude Code in this folder and say:
+```bash
+python refresh.py                       # new reels from every collection
+python reels.py next --minutes 30       # what to do now
+python reels.py ask "sleep insomnia"    # a subject
+```
+Or open Claude Code in this folder and say "refresh my reels" or "what should I do next?". [CLAUDE.md](CLAUDE.md) is
+the runbook, and the `reels` skill tells agents how to answer. To use the skill from any folder, link it:
+`ln -s "$PWD/.claude/skills/reels" ~/.claude/skills/reels`
 
-> Ingest the "my collection" collection.
-
-[CLAUDE.md](CLAUDE.md) is the runbook it follows: scripts, then agents in parallel batches, then
-render and verify. It stops and asks you when Instagram wants a login, when a run would add
-more than `max_new_per_run` reels, or when a new topic seems needed.
-
-Open the vault in Obsidian and start at **Start here**.
-
-## Cost and tokens
-- Transcription, OCR and rendering run locally and cost nothing.
-- Agents run on Sonnet and read only one compact `brief.json` per reel (~1–2k tokens), not raw files.
-  They reply with one line per reel, so the main session stays small.
-- The main cost lever is `needs_verification()` in `pipeline/process.py`. It decides which
-  transcripts are worth a verification call. It starts as "verify everything": tune it with
-  Whisper's confidence scores to skip clean transcripts.
-- Re-runs only process reels not yet in `.sync.json`.
+## Cost
+Speech, OCR, rendering and search run locally and cost nothing. Notes, links and threads use your Claude Code plan.
+The 74-reel run came to about $3 at API prices, roughly 4 cents a reel. Reels that already have a note are never sent again.
 
 ## Safety rails built in
 - **No invented links:** `vault.py render` removes any URL that didn't come from the reel, a
-  successful `gh api` call or a page an agent opened, and reports it.
-- **Fixed topics:** agents can only propose new topics. You approve them.
-- **No overwrites, no deletes:** existing notes are never replaced, and your edits to `status` and `relevance` stay.
+  GitHub lookup or a page the script itself opened, and reports it.
+- **Strangers' text can't act:** the calls that read reel text have no tools. The call that searches the web gets resource names only.
+- **Fixed topics:** notes can only use the topics in your config.
+- **No overwrites, no deletes:** your edits to `status` and `relevance` and your ticked boxes stay. `vault.py resort` zips the vault first.
 - **Allow-list:** only collections in `config.yaml` are read; `blocked:` wins over everything.
 
 ## ⚠️ Instagram terms
@@ -111,11 +116,12 @@ types your password; you log in yourself.
 
 ## Layout
 ```
-pipeline/       config.py · ig.py · media.py · process.py · vault.py
-.claude/agents/ transcript-verifier · repo-finder · reel-categorizer (all model: sonnet)
+pipeline/       refresh.py (runs it all) · ig.py · process.py · engines.py · notes.py · vault.py · reels.py (questions)
+pipeline/prompts/   the four prompts
+native/         reelkit.swift: Apple speech and OCR
+.claude/skills/reels/   how agents answer from the vault
 template/       vault skeleton used by `vault.py init`
-config.example.yaml
-CLAUDE.md       runbook for Claude Code
+tests/
 ```
 
 ## License

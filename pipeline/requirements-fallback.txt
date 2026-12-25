@@ -1,0 +1,3 @@
+# Only for machines without macOS 26 on Apple silicon (see engines.py).
+mlx-whisper==0.4.3
+rapidocr-onnxruntime==1.4.4

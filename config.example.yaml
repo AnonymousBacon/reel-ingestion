@@ -11,8 +11,8 @@ instagram_user: your_handle                   # used only to build /<you>/saved/
 collections:
   example collection: https://www.instagram.com/your_handle/saved/example-collection/1234567890/
 
-# Don't use collections? Set this to true and run `ig.py sync "all saved"` to ingest every
-# saved post. The categorizer sorts each reel into topics and playbooks either way, so you
+# Don't use collections? Set this to true and run `refresh.py` to ingest every
+# saved post. The note writer sorts each reel into topics and playbooks either way, so you
 # never have to organize anything on Instagram. You can also use both: a reel already
 # ingested from a collection is skipped.
 ingest_all_saved: false
@@ -21,10 +21,14 @@ ingest_all_saved: false
 blocked: []
 
 rate_limit_s: 1.0                             # seconds between Instagram requests
-max_new_per_run: 100                          # stop and ask above this
-whisper_model: mlx-community/whisper-large-v3-turbo   # any mlx-whisper model
+parallel_downloads: 6                         # media files at once (from the CDN, not Instagram's API)
+max_new_per_run: 100                          # per collection; stop and ask above this
+note_model: sonnet                            # Claude Code model that drafts notes
+parallel_note_calls: 16
+whisper_model: mlx-community/whisper-large-v3-turbo   # fallback engine only (no macOS 26)
 
-# Fixed topic list. Agents may only use these; new ones are proposed, never auto-created.
+# Fixed topic list. Notes may only use these. Give every subject you save its own topic,
+# or it all lands in Misc.
 topics:
   AI Coding Tools: Claude Code plugins, skills, agents, repos that change how you code
   AI Engineering: LLMs, RAG, agents, evals, how companies ship AI
@@ -32,9 +36,10 @@ topics:
   Productivity: workflow speedups, browser tools, working with agents
   Security: cybersecurity, app legal/compliance risk
   Web Dev & Design: frontend libraries, UI components, shipping web apps
+  Health & Fitness: training, sleep, food, medical claims
   Misc: jokes/vibes with nothing to act on
 
-# Who the notes are for. The categorizer uses this for the "For you" section and the
+# Who the notes are for. The note writer uses this for the "For you" section and the
 # relevance score. Be concrete: goals, projects, stack, skill level.
 profile: |
   Software engineering student looking for a summer internship.
@@ -42,6 +47,7 @@ profile: |
   Uses Claude Code daily.
 
 relevance: |
-  3 = directly useful now (current goals, current projects, daily workflow)
-  2 = useful later
-  1 = low value or nothing to act on
+  Score by whether I can act on it, in any area of my life.
+  3 = a concrete, credible action for something I am working on now
+  2 = useful later, or a vague action
+  1 = nothing to act on

@@ -26,7 +26,7 @@ COLLECTIONS = dict(CFG.get("collections") or {})
 BLOCKED = set(CFG.get("blocked") or [])
 
 # For people who never sort saves into collections: ingest the whole "All posts" saved feed
-# as one pseudo-collection. The categorizer sorts every reel into topics and playbooks anyway,
+# as one pseudo-collection. The note writer sorts every reel into topics and playbooks anyway,
 # so nothing depends on how (or whether) you organized them on Instagram.
 ALL_SAVED = "all saved"
 INGEST_ALL_SAVED = bool(CFG.get("ingest_all_saved", False)) and not ({"all-posts", ALL_SAVED} & BLOCKED)
@@ -35,7 +35,10 @@ if INGEST_ALL_SAVED and INSTAGRAM_USER:
 
 IG_APP_ID = "936619743392459"                     # Instagram web app id, same for everyone
 REQUEST_GAP_S = float(CFG.get("rate_limit_s", 1.0))
-MAX_NEW_PER_RUN = int(CFG.get("max_new_per_run", 100))
+MAX_NEW_PER_RUN = int(CFG.get("max_new_per_run", 100))   # per collection
+DOWNLOADS = int(CFG.get("parallel_downloads", 6))         # media files from the CDN, not Instagram API calls
+NOTE_MODEL = CFG.get("note_model") or "sonnet"             # Claude Code model that drafts the notes
+NOTE_CALLS = int(CFG.get("parallel_note_calls", 16))
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL") or CFG.get("whisper_model") or "mlx-community/whisper-large-v3-turbo"
 
 TOPIC_DESCRIPTIONS = dict(CFG.get("topics") or {"Misc": "nothing to act on"})
@@ -62,3 +65,7 @@ def code_dir(code: str) -> Path:
     d = DATA / code
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def slug(collection: str) -> str:
+    return collection.replace(" ", "_")
