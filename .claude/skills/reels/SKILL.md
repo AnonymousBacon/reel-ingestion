@@ -1,9 +1,17 @@
 ---
 name: reels
-description: Answers from the user's saved Instagram reels (an Obsidian vault) with specific things to do and the reels behind them. Use when the user asks what to do next, wants ideas or advice on a subject they save reels about (health, gym, ADHD, coding, security, trading, startups, books, design, job hunt), says "my reels", "what did I save about", or asks to refresh or ingest reels.
+description: Answers from the user's saved Instagram reels (an Obsidian vault) with specific things to do and the reels behind them. Use when the user mentions their reels, saved posts or reel vault ("my reels", "what did I save about sleep", "something from my reels to do tonight"), or asks to refresh or ingest reels. Also use for personal advice on health, gym, ADHD, habits, trading or books, where saved reels may help. Not for schoolwork deadlines, daily digests or "what's next" in a coding project.
 ---
 
-Run from the repo's `pipeline/` folder with `PY=~/reel-pipeline/.venv/bin/python`:
+The scripts sit in the reel-ingestion repo this skill file belongs to. Start every command with these two lines
+(they work from any folder, also when the skill is a link in `~/.claude/skills`):
+
+```
+S=.claude/skills/reels; [ -e "$S" ] || S=~/.claude/skills/reels
+cd "$(cd -P "$S" && pwd)/../../../pipeline" && PY=~/reel-pipeline/.venv/bin/python
+```
+
+Then one of:
 
 ```
 $PY reels.py next --minutes 30            # what to do now
@@ -12,6 +20,8 @@ $PY reels.py show "<name>"                # one note in full
 $PY reels.py done "<thread name>"         # when the user says they did it
 $PY refresh.py                            # pull in newly saved reels (see CLAUDE.md first)
 ```
+
+`next`, `ask` and `show` only read. `done` and `refresh.py` write to the vault, so run those two with the sandbox off.
 
 ## Answering
 - Give at most 3 things to do. Start with the best one and its `start` line.
